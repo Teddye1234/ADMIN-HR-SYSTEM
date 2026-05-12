@@ -1,0 +1,21 @@
+{
+  "name": "millenium-digital-erp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Enterprise-grade ERP for Millenium Digital",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "api:dev": "npm run dev --workspace=@millenium/api",
+    "web:dev": "npm run dev --workspace=@millenium/web"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0",
+    "turbo": "^2.0.0"
+  }
+}

@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  HR
+  MANAGER
+  EMPLOYEE
+}
+
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  role          UserRole @default(EMPLOYEE)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  leaveRequests LeaveRequest[]
+  meetings      Meeting[]      @relation("MeetingCreator")
+
+  @@map("users")
+}
+
+enum StockCategory {
+  KITCHEN_ESSENTIALS @map("Kitchen Essentials")
+  WASHROOM_ESSENTIALS @map("Washroom Essentials")
+  SNACKS @map("Snacks")
+  WATER_COUNT @map("Water Count")
+  KITCHEN_STOCK @map("Kitchen Stock")
+  OTHER_PURCHASES @map("Other Purchases")
+}
+
+model StockItem {
+  id              String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  category        StockCategory
+  itemName        String        @map("item_name")
+  currentQuantity Decimal       @default(0) @map("current_quantity") @db.Decimal(10, 2)
+  unit            String        @db.VarChar(20)
+  isDurable       Boolean       @default(false) @map("is_durable")
+  threshold       Decimal       @default(5) @db.Decimal(10, 2)
+  notes           String?
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+
+  purchaseHistory PurchaseHistory[]
+
+  @@unique([category, itemName])
+  @@map("stock_items")
+}
+
+model PurchaseHistory {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  stockItemId String    @map("stock_item_id") @db.Uuid
+  quantity    Decimal   @db.Decimal(10, 2)
+  unitPrice   Decimal?  @default(0) @map("unit_price") @db.Decimal(10, 2)
+  purchaseDate DateTime @default(dbgenerated("CURRENT_DATE")) @map("purchase_date") @db.Date
+  notes       String?
+  createdBy   String?   @map("created_by")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  stockItem   StockItem @relation(fields: [stockItemId], references: [id], onDelete: Cascade)
+
+  @@map("purchase_history")
+}
+
+model WaterDelivery {
+  id               String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  deliveryDate     DateTime @map("delivery_date") @db.Date
+  bottlesDelivered Int      @map("bottles_delivered")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("water_deliveries")
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEFERRED
+}
+
+model LeaveRequest {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employeeName        String      @map("employee_name")
+  employeeEmail       String      @map("employee_email")
+  manager             String?
+  contactWhileOnLeave String?     @map("contact_while_on_leave")
+  
+  leaveType           String      @map("leave_type")
+  customLeaveType     String?     @map("custom_leave_type")
+  startDate           DateTime    @map("start_date") @db.Date
+  endDate             DateTime    @map("end_date") @db.Date
+  daysApplied         Int         @map("days_applied")
+  daysAccrued         Int?        @map("days_accrued")
+  leaveBalance        Int?        @map("leave_balance")
+  balanceBf           Int?        @map("balance_bf")
+  
+  reason              String
+  handoverReviewed    Boolean     @default(false) @map("handover_reviewed")
+  handoverNotes       String?     @map("handover_notes")
+  
+  submittedBy         String      @map("submitted_by")
+  submittedOn         DateTime    @default(now()) @map("submitted_on") @db.Timestamptz
+  employeeSignature   String?     @map("employee_signature")
+  
+  status              LeaveStatus @default(PENDING)
+  reviewedBy          String?     @map("reviewed_by")
+  reviewedOn          DateTime?   @map("reviewed_on") @db.Timestamptz
+  hrSignature         String?     @map("hr_signature")
+  hrRemarks           String?     @map("hr_remarks")
+  deferredDate        DateTime?   @map("deferred_date") @db.Date
+  
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime    @default(now()) @map("updated_at") @db.Timestamptz
+
+  user                User?       @relation(fields: [employeeEmail], references: [email])
+
+  @@map("leave_requests")
+}
+
+enum MeetingStatus {
+  UPCOMING
+  COMPLETED
+  CANCELLED
+}
+
+model Meeting {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title         String
+  agenda        String?
+  meetingDate   DateTime      @map("meeting_date") @db.Date
+  meetingTime   String        @map("meeting_time") // Using string for time simplicity in Prisma
+  duration      String?
+  location      String?
+  participants  String[]
+  status        MeetingStatus @default(UPCOMING)
+  createdBy     String        @map("created_by") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @default(now()) @map("updated_at") @db.Timestamptz
+
+  creator       User          @relation("MeetingCreator", fields: [createdBy], references: [id])
+
+  @@map("meetings")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  action    String
+  resource  String
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  timestamp DateTime @default(now()) @db.Timestamptz
+
+  @@map("audit_logs")
+}
